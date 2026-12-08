@@ -449,6 +449,7 @@
     kills: 0, damageDealt: 0, shots: 0, hits: 0
   };
 
+  var matchT = 0;
   var zone = { r: 62, target: 62, cx: 0, cz: 0, timer: 22, phase: 0, damage: 2 };
   var ZONE_PHASES = [
     { r: 62, wait: 20, dps: 1 },
@@ -587,7 +588,7 @@
             spark(hits[0].point, 0xffb060, 4);
           }
         } else {
-          damagePlayer(w.dmg * 0.32);
+          damagePlayer(w.dmg * 0.32 * botRamp());
           spark(hits[0].point, 0xff6a5a, 3);
         }
       }
@@ -610,6 +611,7 @@
     }
   }
 
+  function botRamp() { return Math.min(1, 0.3 + matchT / 45 * 0.7); }
   function damagePlayer(dmg) {
     if (pstate.hp <= 0) return;
     pstate.hp = Math.max(0, pstate.hp - dmg);
@@ -815,6 +817,7 @@
 
   // ------------------------------------------------------------------ zone
   function updateZone(dt) {
+    matchT += dt;
     zone.timer -= dt;
     if (zone.timer <= 0 && zone.phase < ZONE_PHASES.length - 1) {
       zone.phase++;
@@ -1168,7 +1171,7 @@
       if (dd < nearest) nearest = dd;
     }
     diagEl.textContent = JSON.stringify({
-      fps: Math.round(fps), v: 15, touch: isTouch, stick: [Math.round(tin.mx * 100) / 100, Math.round(tin.mz * 100) / 100], renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
+      fps: Math.round(fps), v: 16, touch: isTouch, stick: [Math.round(tin.mx * 100) / 100, Math.round(tin.mz * 100) / 100], renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
       calls: inf.calls, tris: inf.triangles, w: renderer.domElement.width, h: renderer.domElement.height,
       locked: !!document.pointerLockElement, lockBlocked: lockBlocked, started: started,
       alive: alive, alerted: alerted, nearest: Math.round(nearest * 10) / 10, hp: Math.round(pstate.hp), weapon: pstate.weapon, ammo: pstate.ammo, kills: pstate.kills,
