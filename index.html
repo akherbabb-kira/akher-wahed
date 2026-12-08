@@ -33,11 +33,35 @@
     text-shadow:0 1px 2px #000; display:none; }
   #stats.on { display:block; }
   #start, #end { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
-    flex-direction:column; gap:14px; background:rgba(6,9,13,.78); color:#fff; z-index:6; text-align:center; }
-  #start.on, #end.on { display:flex; }
+    flex-direction:column; gap:14px; background:rgba(6,9,13,.78); color:#fff; z-index:6; text-align:center; }  #start.on, #end.on { display:flex; }
   #start b, #end b { font-size:34px; font-weight:700; letter-spacing:2px; }
   #start span, #end span { font-size:15px; opacity:.8; }
   #endtitle { font-size:44px; font-weight:800; }
+
+  /* ---- touch controls (phone, landscape) ---- */
+  #touch { display:none; }
+  body.touch #touch { display:block; }
+  #stick, #fire, #look { position:fixed; touch-action:none; }
+  #stick { left:16px; bottom:16px; width:132px; height:132px; border-radius:50%;
+    background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.28); z-index:8; }
+  #knob { position:absolute; left:50%; top:50%; width:58px; height:58px; margin:-29px 0 0 -29px;
+    border-radius:50%; background:rgba(255,255,255,.55); }
+  #look { right:0; top:0; width:52%; height:100%; z-index:7; }
+  #fire { right:20px; bottom:20px; width:98px; height:98px; border-radius:50%; z-index:9;
+    background:rgba(255,80,50,.30); border:2px solid rgba(255,150,120,.75); }
+  #fire:after { content:''; position:absolute; left:50%; top:50%; width:34px; height:34px; margin:-17px 0 0 -17px;
+    border-radius:50%; border:3px solid rgba(255,255,255,.9); }
+  body.touch #ammo { bottom:132px; }
+  body.touch .bar { bottom:164px; width:170px; }
+  body.touch #ab1, body.touch #ab2 { pointer-events:auto; }
+  body.touch #ab1 { left:auto; right:132px; bottom:20px; z-index:9; background:rgba(255,255,255,.16); }
+  body.touch #ab2 { left:auto; right:132px; bottom:84px; z-index:9; background:rgba(255,255,255,.16); }
+  body.touch #zone { top:10px; font-size:14px; }
+  body.touch #alive { top:10px; font-size:14px; }
+  @media (max-height:430px) {
+    #stick { width:110px; height:110px; }
+    #fire { width:84px; height:84px; }
+  }
 
 </style>
 </head>
@@ -54,6 +78,11 @@
   <div id="cross"></div>
   <div id="hurt"></div>
   <div id="stats"></div>
+</div>
+<div id="touch">
+  <div id="look"></div>
+  <div id="stick"><i id="knob"></i></div>
+  <div id="fire"></div>
 </div>
 <div id="start" class="on"><b>آخر واحد</b><span>اضغط لتبدأ</span></div>
 <div id="end"><div id="endtitle"></div><div id="endsub"></div><span>اضغط لتلعب تاني</span></div>
@@ -595,23 +624,23 @@
   var PLAYER_SPEED = 5.2, SPRINT = 7.6;
 
   function updatePlayer(dt) {
-    var mx = 0, mz = 0;
+    var mx = tin.mx, mz = tin.mz;
     if (keys.KeyW) mz -= 1;
     if (keys.KeyS) mz += 1;
     if (keys.KeyA) mx -= 1;
     if (keys.KeyD) mx += 1;
     var len = Math.hypot(mx, mz);
-    if (len > 0) { mx /= len; mz /= len; }
+    if (len > 1) { mx /= len; mz /= len; len = 1; }
     var fx2 = Math.sin(camYaw), fz2 = Math.cos(camYaw);
     var rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
     var dx = fx2 * (-mz) + rx * mx;
     var dz = fz2 * (-mz) + rz * mx;
 
-    var target = len > 0 ? (keys.ShiftLeft || keys.ShiftRight ? SPRINT : PLAYER_SPEED) : 0;
+    var target = len > 0.08 ? (keys.ShiftLeft || keys.ShiftRight ? SPRINT : PLAYER_SPEED) * Math.min(1, len) : 0;
     if (pstate.dashTime > 0) {
       pstate.dashTime -= dt;
       target = ABILITIES.dash.speed;
-      if (len === 0) { dx = fx2; dz = fz2; }
+      if (len < 0.08) { dx = fx2; dz = fz2; }
     }
     player.speed = damp(player.speed, target, 14, dt);
     player.pos.x += dx * player.speed * dt;
@@ -915,7 +944,7 @@
     camYaw -= mouse.dx * 0.0023;
     camPitch = clamp(camPitch - mouse.dy * 0.0019, -0.7, 0.5);
     mouse.dx = 0; mouse.dy = 0;
-    if (!document.pointerLockElement) {
+    if (!document.pointerLockElement && !isTouch) {
       var dz = 0.16;
       var ax = Math.abs(mouse.nx) > dz ? (mouse.nx - Math.sign(mouse.nx) * dz) / (1 - dz) : 0;
       var ay = Math.abs(mouse.ny) > dz ? (mouse.ny - Math.sign(mouse.ny) * dz) / (1 - dz) : 0;
@@ -1001,6 +1030,83 @@
   });
   window.addEventListener('keyup', function (e) { keys[e.code] = false; });
 
+  // ------------------------------------------------------------------ touch controls
+  var isTouch = ('ontouchstart' in window) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || /[?&]touch=1/.test(location.search);
+  if (isTouch) document.body.classList.add('touch');
+  var tin = { mx: 0, mz: 0 };
+  var elStick = document.getElementById('stick');
+  var elKnob = document.getElementById('knob');
+  var elLook = document.getElementById('look');
+  var elFire = document.getElementById('fire');
+  var STICK_R = 52, stickId = null, stickOx = 0, stickOy = 0, lookId = null, lookX = 0, lookY = 0;
+
+  function stickMove(x, y) {
+    var dx = x - stickOx, dy = y - stickOy;
+    var d = Math.hypot(dx, dy);
+    if (d > STICK_R) { dx = dx / d * STICK_R; dy = dy / d * STICK_R; }
+    elKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+    tin.mx = dx / STICK_R;
+    tin.mz = dy / STICK_R;
+  }
+
+  if (elStick) {
+    elStick.addEventListener('pointerdown', function (e) {
+      if (document.pointerLockElement) return;
+      e.preventDefault();
+      stickId = e.pointerId;
+      var r = elStick.getBoundingClientRect();
+      stickOx = r.left + r.width / 2;
+      stickOy = r.top + r.height / 2;
+      STICK_R = r.width * 0.40;
+      stickMove(e.clientX, e.clientY);
+      try { elStick.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    elStick.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== stickId) return;
+      e.preventDefault();
+      stickMove(e.clientX, e.clientY);
+    });
+    var stickEnd = function (e) {
+      if (e.pointerId !== stickId) return;
+      stickId = null; tin.mx = 0; tin.mz = 0;
+      elKnob.style.transform = 'translate(0,0)';
+    };
+    elStick.addEventListener('pointerup', stickEnd);
+    elStick.addEventListener('pointercancel', stickEnd);
+  }
+
+  if (elLook) {
+    elLook.addEventListener('pointerdown', function (e) {
+      if (document.pointerLockElement) return;
+      e.preventDefault();
+      lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
+      try { elLook.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    elLook.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== lookId) return;
+      e.preventDefault();
+      mouse.dx += (e.clientX - lookX) * 1.6;
+      mouse.dy += (e.clientY - lookY) * 1.6;
+      lookX = e.clientX; lookY = e.clientY;
+    });
+    var lookEnd = function (e) { if (e.pointerId === lookId) lookId = null; };
+    elLook.addEventListener('pointerup', lookEnd);
+    elLook.addEventListener('pointercancel', lookEnd);
+  }
+
+  if (elFire) {
+    elFire.addEventListener('pointerdown', function (e) {
+      if (!started) return;
+      e.preventDefault();
+      mouse.down = true;
+      try { elFire.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    var fireEnd = function () { mouse.down = false; };
+    elFire.addEventListener('pointerup', fireEnd);
+    elFire.addEventListener('pointercancel', fireEnd);
+    elFire.addEventListener('pointerleave', fireEnd);
+  }
+
   elStart.addEventListener('click', function () {
     elStart.classList.remove('on');
     started = true; paused = false;
@@ -1008,6 +1114,8 @@
     clock.getDelta();
   });
   elEnd.addEventListener('click', function () { if (gameOver) restart(); });
+  if (elAb1) elAb1.addEventListener('pointerdown', function (e) { e.preventDefault(); if (started && !gameOver) useDash(); });
+  if (elAb2) elAb2.addEventListener('pointerdown', function (e) { e.preventDefault(); if (started && !gameOver) useSmoke(); });
 
   var restart = function () {
     window.location.reload();
@@ -1058,7 +1166,7 @@
       if (dd < nearest) nearest = dd;
     }
     diagEl.textContent = JSON.stringify({
-      fps: Math.round(fps), v: 13, renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
+      fps: Math.round(fps), v: 14, touch: isTouch, stick: [Math.round(tin.mx * 100) / 100, Math.round(tin.mz * 100) / 100], renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
       calls: inf.calls, tris: inf.triangles, w: renderer.domElement.width, h: renderer.domElement.height,
       locked: !!document.pointerLockElement, lockBlocked: lockBlocked, started: started,
       alive: alive, alerted: alerted, nearest: Math.round(nearest * 10) / 10, hp: Math.round(pstate.hp), weapon: pstate.weapon, ammo: pstate.ammo, kills: pstate.kills,
