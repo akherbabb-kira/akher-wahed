@@ -1016,12 +1016,18 @@
 
   // ------------------------------------------------------------------ diagnostics
   window.__diag = function () {
-    var inf = renderer.info.render, alive = 0, i;
-    for (i = 0; i < bots.length; i++) if (bots[i].alive) alive++;
+    var inf = renderer.info.render, alive = 0, alerted = 0, nearest = 999, i;
+    for (i = 0; i < bots.length; i++) {
+      if (!bots[i].alive) continue;
+      alive++;
+      if (bots[i].alert) alerted++;
+      var dd = Math.hypot(bots[i].pos.x - player.pos.x, bots[i].pos.z - player.pos.z);
+      if (dd < nearest) nearest = dd;
+    }
     return { fps: Math.round(fps), calls: inf.calls, tris: inf.triangles,
       w: renderer.domElement.width, h: renderer.domElement.height,
       locked: !!document.pointerLockElement, lockBlocked: lockBlocked, started: started,
-      alive: alive, hp: Math.round(pstate.hp), weapon: pstate.weapon, ammo: pstate.ammo, kills: pstate.kills };
+      alive: alive, alerted: alerted, nearest: Math.round(nearest * 10) / 10, hp: Math.round(pstate.hp), weapon: pstate.weapon, ammo: pstate.ammo, kills: pstate.kills };
   };
   window.__bench = function (n) {
     n = n || 60;
@@ -1044,13 +1050,19 @@
   var renderMs = 0, lastDiag = 0, burstMs = -1;
 
   function publishDiag() {
-    var inf = renderer.info.render, alive = 0, i;
-    for (i = 0; i < bots.length; i++) if (bots[i].alive) alive++;
+    var inf = renderer.info.render, alive = 0, alerted = 0, nearest = 999, i;
+    for (i = 0; i < bots.length; i++) {
+      if (!bots[i].alive) continue;
+      alive++;
+      if (bots[i].alert) alerted++;
+      var dd = Math.hypot(bots[i].pos.x - player.pos.x, bots[i].pos.z - player.pos.z);
+      if (dd < nearest) nearest = dd;
+    }
     diagEl.textContent = JSON.stringify({
-      fps: Math.round(fps), v: 10, renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
+      fps: Math.round(fps), v: 11, renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
       calls: inf.calls, tris: inf.triangles, w: renderer.domElement.width, h: renderer.domElement.height,
       locked: !!document.pointerLockElement, lockBlocked: lockBlocked, started: started,
-      alive: alive, hp: Math.round(pstate.hp), weapon: pstate.weapon, ammo: pstate.ammo, kills: pstate.kills,
+      alive: alive, alerted: alerted, nearest: Math.round(nearest * 10) / 10, hp: Math.round(pstate.hp), weapon: pstate.weapon, ammo: pstate.ammo, kills: pstate.kills,
       pos: [Math.round(player.pos.x * 10) / 10, Math.round(player.pos.z * 10) / 10],
       yaw: Math.round(camYaw * 100) / 100, pitch: Math.round(camPitch * 100) / 100,
       holder: [player.gunHolder.position.x, player.gunHolder.position.y, player.gunHolder.position.z],
