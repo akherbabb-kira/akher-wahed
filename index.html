@@ -999,6 +999,7 @@
   // that way). Catch it and fall back to cursor steering so the game stays playable.
   var lockBlocked = false;
   function tryLock() {
+    if (isTouch) return;
     if (lockBlocked || document.pointerLockElement === canvas) return;
     try {
       var p = canvas.requestPointerLock();
@@ -1008,12 +1009,13 @@
   document.addEventListener('pointerlockerror', function () { lockBlocked = true; });
 
   canvas.addEventListener('mousedown', function (e) {
-    if (!started) return;
+    if (!started || isTouch) return;
     tryLock();
     if (e.button === 0) mouse.down = true;
   });
   window.addEventListener('mouseup', function (e) { if (e.button === 0) mouse.down = false; });
   window.addEventListener('mousemove', function (e) {
+    if (isTouch) return;
     if (document.pointerLockElement === canvas) { mouse.dx += e.movementX; mouse.dy += e.movementY; return; }
     var r = canvas.getBoundingClientRect();
     mouse.nx = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
@@ -1031,7 +1033,7 @@
   window.addEventListener('keyup', function (e) { keys[e.code] = false; });
 
   // ------------------------------------------------------------------ touch controls
-  var isTouch = ('ontouchstart' in window) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || /[?&]touch=1/.test(location.search);
+  var isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || /[?&]touch=1/.test(location.search);
   if (isTouch) document.body.classList.add('touch');
   var tin = { mx: 0, mz: 0 };
   var elStick = document.getElementById('stick');
@@ -1166,7 +1168,7 @@
       if (dd < nearest) nearest = dd;
     }
     diagEl.textContent = JSON.stringify({
-      fps: Math.round(fps), v: 14, touch: isTouch, stick: [Math.round(tin.mx * 100) / 100, Math.round(tin.mz * 100) / 100], renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
+      fps: Math.round(fps), v: 15, touch: isTouch, stick: [Math.round(tin.mx * 100) / 100, Math.round(tin.mz * 100) / 100], renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
       calls: inf.calls, tris: inf.triangles, w: renderer.domElement.width, h: renderer.domElement.height,
       locked: !!document.pointerLockElement, lockBlocked: lockBlocked, started: started,
       alive: alive, alerted: alerted, nearest: Math.round(nearest * 10) / 10, hp: Math.round(pstate.hp), weapon: pstate.weapon, ammo: pstate.ammo, kills: pstate.kills,
