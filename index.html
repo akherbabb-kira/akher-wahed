@@ -716,8 +716,8 @@
 
       var toP = new V3(player.pos.x - b.pos.x, 0, player.pos.z - b.pos.z);
       var distP = toP.length();
-      var canSee = distP < 75 && !blocked(b.pos.x, b.pos.z, player.pos.x, player.pos.z) && !inSmoke(b.pos.x, b.pos.z) && !inSmoke(player.pos.x, player.pos.z);
-      if (canSee || distP < 26) b.alert = true;
+      var canSee = distP < 42 && !blocked(b.pos.x, b.pos.z, player.pos.x, player.pos.z) && !inSmoke(b.pos.x, b.pos.z) && !inSmoke(player.pos.x, player.pos.z);
+      if (canSee || distP < 22) b.alert = true;
 
       var moveTarget = b.target;
       var speed = 3.7;
@@ -756,8 +756,7 @@
         }
       } else if (b.nextThink <= 0) {
         b.nextThink = rand(2.5, 4.5);
-        if (distP > 28) b.target.set(player.pos.x + rand(-9, 9), 0, player.pos.z + rand(-9, 9));
-        else b.target.set(rand(-32, 32), 0, rand(-32, 32));
+        b.target.set(rand(-32, 32), 0, rand(-32, 32));
       }
 
       if (b.dashTime > 0) { b.dashTime -= dt; speed = ABILITIES.dash.speed; }
@@ -1059,7 +1058,7 @@
       if (dd < nearest) nearest = dd;
     }
     diagEl.textContent = JSON.stringify({
-      fps: Math.round(fps), v: 11, renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
+      fps: Math.round(fps), v: 12, renderMs: Math.round(renderMs * 100) / 100, burstMs: Math.round(burstMs * 100) / 100,
       calls: inf.calls, tris: inf.triangles, w: renderer.domElement.width, h: renderer.domElement.height,
       locked: !!document.pointerLockElement, lockBlocked: lockBlocked, started: started,
       alive: alive, alerted: alerted, nearest: Math.round(nearest * 10) / 10, hp: Math.round(pstate.hp), weapon: pstate.weapon, ammo: pstate.ammo, kills: pstate.kills,
